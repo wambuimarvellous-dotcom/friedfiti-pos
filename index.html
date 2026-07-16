@@ -3,145 +3,549 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fried Fiti POS - Ngangarithi</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <title>Hair, Lashes & Nails by Diana Booking</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        .fiti-red { background-color: #d32f2f; }
-        .fiti-yellow { background-color: #ffcc00; }
-        .fiti-text-red { color: #d32f2f; }
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+        :root {
+            --plum-950: #2E1065;
+            --violet-700: #6D28D9;
+            --violet-600: #7C3AED;
+            --violet-400: #A78BFA;
+            --orchid-600: #A6238C;
+            --orchid-500: #C0348C;
+            --lavender-50: #F5F0FF;
+            --lavender-100: #EDE3FF;
+            --cream: #FFFBF8;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(160deg, var(--lavender-50) 0%, #E9DFFB 55%, #E4D6F5 100%);
+            color: var(--plum-950);
+        }
+
+        .font-display { font-family: 'Playfair Display', serif; }
+
+        .calendar-day-cell.disabled {
+            background-color: #EDE9F4;
+            color: #B8ADC9;
+            cursor: not-allowed;
+        }
+        .calendar-day-cell.booked-day {
+            background-color: #F3D9EE;
+            color: var(--orchid-600);
+        }
+        .timeslot-btn.booked {
+            background-color: #EDE9F4;
+            color: #B8ADC9;
+            cursor: not-allowed;
+            border-style: dashed;
+        }
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid white;
+            width: 20px;
+            height: 20px;
+            animation: spin 2s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-up {
+            opacity: 0;
+            animation: fadeUp 0.6s ease-out forwards;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .fade-up { animation: none; opacity: 1; }
+        }
+
+        .service-card {
+            border: 2px solid transparent;
+            transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .service-card:hover {
+            transform: translateY(-3px);
+        }
+        .service-card.selected {
+            border-color: var(--orchid-500);
+            background: linear-gradient(160deg, #FFFFFF 0%, var(--lavender-100) 100%);
+            box-shadow: 0 8px 24px -8px rgba(166, 35, 140, 0.35);
+        }
+        .service-card .icon-wrap svg {
+            color: var(--violet-600);
+        }
+        .service-card.selected .icon-wrap svg {
+            color: var(--orchid-600);
+        }
+
+        #calendar-column.locked {
+            opacity: 0.45;
+            pointer-events: none;
+            filter: grayscale(0.3);
+            transition: opacity 0.3s ease, filter 0.3s ease;
+        }
+
+        .calendar-grid button:not(.disabled):hover {
+            background-color: var(--lavender-100);
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--orchid-500);
+            outline-offset: 2px;
+        }
     </style>
 </head>
-<body class="bg-gray-100 font-sans min-h-screen flex flex-col">
+<body class="p-4 sm:p-8">
+    <div id="app" class="max-w-4xl mx-auto bg-[var(--cream)] p-6 sm:p-10 rounded-3xl shadow-xl">
 
-    <header class="fiti-red text-white p-4 shadow-lg flex justify-between items-center">
-        <div class="flex items-center space-x-3">
-            <div class="bg-white p-1 rounded-lg">
-                <span class="fiti-text-red font-black text-xl px-1">FF</span>
-            </div>
-            <div>
-                <h1 class="text-2xl font-black tracking-tighter italic">FRIED FITI</h1>
-                <p class="text-xs font-bold fiti-yellow text-black px-2 inline-block rounded">TASTY & CRISPY</p>
-            </div>
-        </div>
-        <div class="text-right hidden sm:block">
-            <p class="text-xs font-bold">NGANGARITHI</p>
-            <p class="text-xs" id="live-clock"></p>
-        </div>
-    </header>
+        <header class="text-center pb-4 mb-2 fade-up" style="animation-delay: 0s;">
+            <h1 class="font-display text-3xl sm:text-4xl font-semibold" style="color: var(--plum-950);">Hair, Lashes &amp; Nails <span style="color: var(--orchid-600);">by Diana</span></h1>
+            <p class="text-base sm:text-lg mt-1" style="color: var(--violet-700);">Book your appointment in a few taps</p>
+        </header>
 
-    <div class="flex flex-1 flex-col lg:flex-row p-4 gap-4 overflow-hidden">
-        
-        <div class="flex-1 bg-white p-5 rounded-xl shadow-md border-t-4 border-yellow-400">
-            <h2 class="text-xl font-black text-gray-800 mb-4 uppercase tracking-wide">Food Items</h2>
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-3" id="menu-grid">
-            </div>
+        <!-- Signature decorative divider: interlaced hair / nail / lash motif -->
+        <div class="flex justify-center mb-6 fade-up" style="animation-delay: 0.08s;">
+            <svg viewBox="0 0 320 40" width="260" height="32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M0 20 C 20 4, 40 36, 60 20 S 100 4, 120 20" fill="none" stroke="var(--violet-400)" stroke-width="2" stroke-linecap="round"/>
+                <g transform="translate(150,10)">
+                    <rect x="0" y="6" width="9" height="16" rx="4.5" fill="var(--orchid-500)" opacity="0.85" transform="rotate(-8 4.5 14)"/>
+                    <rect x="11" y="2" width="9" height="18" rx="4.5" fill="var(--violet-600)" opacity="0.85"/>
+                    <rect x="22" y="6" width="9" height="16" rx="4.5" fill="var(--orchid-500)" opacity="0.85" transform="rotate(8 26.5 14)"/>
+                </g>
+                <g transform="translate(200,22)" stroke="var(--plum-950)" stroke-width="2" stroke-linecap="round" fill="none">
+                    <path d="M0 0 Q 40 -6 80 0" />
+                    <path d="M8 -1 Q 12 -12 14 -18" />
+                    <path d="M28 -3 Q 32 -16 35 -22" />
+                    <path d="M50 -3 Q 54 -16 58 -21" />
+                    <path d="M70 -1 Q 74 -11 78 -16" />
+                </g>
+                <path d="M320 20 C 300 4, 280 36, 260 20" fill="none" stroke="var(--violet-400)" stroke-width="2" stroke-linecap="round"/>
+            </svg>
         </div>
 
-        <div class="w-full lg:w-96 bg-white p-5 rounded-xl shadow-md border-t-4 border-red-600 flex flex-col justify-between">
-            <div>
-                <h2 class="text-xl font-black text-gray-800 border-b pb-3 mb-3">Order Summary</h2>
-                <div class="divide-y divide-gray-100 overflow-y-auto max-h-80" id="cart-items">
-                    <p class="text-gray-400 text-center py-10 italic">No items selected</p>
+        <div id="loading-message" class="text-center text-gray-500 my-4">Connecting to database...</div>
+
+        <div id="main-content" class="hidden">
+
+            <!-- SERVICE SELECTOR -->
+            <div class="mb-8 fade-up" style="animation-delay: 0.15s;">
+                <h2 class="font-display text-xl font-semibold text-center mb-1" style="color: var(--plum-950);">What are we booking?</h2>
+                <p class="text-center text-sm mb-4" style="color: var(--violet-700);">Choose a service to unlock the calendar</p>
+                <div id="service-selector" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
+                    <button type="button" data-service="Hair" class="service-card rounded-2xl p-5 bg-white shadow-sm text-center focus:outline-none">
+                        <div class="icon-wrap mx-auto mb-2 w-14 h-14 flex items-center justify-center">
+                            <svg viewBox="0 0 64 64" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+                                <path d="M18 10 C 10 20, 10 30, 16 44 C 19 51, 17 55, 12 58"/>
+                                <path d="M32 8 C 26 20, 26 34, 32 46 C 35 52, 33 56, 28 60"/>
+                                <path d="M46 10 C 52 20, 52 30, 46 44 C 43 51, 45 55, 50 58"/>
+                            </svg>
+                        </div>
+                        <p class="font-semibold" style="color: var(--plum-950);">Hair</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Styling, treatments &amp; more</p>
+                    </button>
+
+                    <button type="button" data-service="Nails" class="service-card rounded-2xl p-5 bg-white shadow-sm text-center focus:outline-none">
+                        <div class="icon-wrap mx-auto mb-2 w-14 h-14 flex items-center justify-center">
+                            <svg viewBox="0 0 64 64" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 30 C 16 18, 20 12, 24 12 C 28 12, 32 18, 32 30 L 32 46 C 32 51, 28 54, 24 54 C 20 54, 16 51, 16 46 Z"/>
+                                <path d="M34 34 C 34 24, 37 19, 41 19 C 45 19, 48 24, 48 34 L 48 46 C 48 50, 45 52, 41 52 C 37 52, 34 50, 34 46 Z"/>
+                                <path d="M46 10 L 48 15 L 53 16 L 48 18 L 46 23 L 44 18 L 39 16 L 44 15 Z" fill="currentColor" stroke="none"/>
+                            </svg>
+                        </div>
+                        <p class="font-semibold" style="color: var(--plum-950);">Nails</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Manicures &amp; nail art</p>
+                    </button>
+
+                    <button type="button" data-service="Lashes" class="service-card rounded-2xl p-5 bg-white shadow-sm text-center focus:outline-none">
+                        <div class="icon-wrap mx-auto mb-2 w-14 h-14 flex items-center justify-center">
+                            <svg viewBox="0 0 64 64" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+                                <path d="M8 40 Q 32 26, 56 40"/>
+                                <path d="M16 38 Q 19 26, 21 19"/>
+                                <path d="M27 35 Q 30 22, 32 15"/>
+                                <path d="M38 35 Q 41 22, 43 16"/>
+                                <path d="M48 38 Q 45 27, 43 20"/>
+                            </svg>
+                        </div>
+                        <p class="font-semibold" style="color: var(--plum-950);">Lashes</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Extensions &amp; lifts</p>
+                    </button>
+
                 </div>
+                <p id="service-required-msg" class="text-center text-sm mt-3 hidden" style="color: var(--orchid-600);">Please choose a service above to continue.</p>
             </div>
 
-            <div class="border-t-2 border-dashed pt-4 mt-4">
-                <div class="flex justify-between text-2xl font-black text-gray-900 mb-4">
-                    <span>TOTAL</span>
-                    <span class="fiti-text-red" id="total">0/=</span>
+            <div class="flex flex-col lg:flex-row gap-8 fade-up" style="animation-delay: 0.22s;">
+                <div id="calendar-column" class="w-full lg:w-1/2 locked">
+                    <div class="bg-white p-4 rounded-xl shadow-inner border border-[var(--lavender-100)]">
+                        <div class="flex items-center justify-between mb-4">
+                            <button id="prev-month" class="p-2 rounded-full hover:bg-[var(--lavender-100)] transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" style="color: var(--violet-600);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                                </svg>
+                            </button>
+                            <h2 id="current-month" class="text-xl font-semibold font-display" style="color: var(--plum-950);"></h2>
+                            <button id="next-month" class="p-2 rounded-full hover:bg-[var(--lavender-100)] transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" style="color: var(--violet-600);" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1 text-center font-medium text-sm mb-2" style="color: var(--violet-700);">
+                            <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+                        </div>
+                        <div id="calendar-grid" class="grid grid-cols-7 gap-1"></div>
+                    </div>
                 </div>
-                <button onclick="completeSale()" class="w-full fiti-red hover:bg-red-700 text-white font-black py-4 rounded-lg shadow-lg active:scale-95 transition-all text-lg">
-                    COMPLETE ORDER
-                </button>
-                <p class="text-[10px] text-center mt-3 text-gray-500 uppercase font-bold tracking-widest">Free Delivery around Ngangarithi</p>
+
+                <div class="w-full lg:w-1/2">
+                    <div id="timeslots-container" class="bg-white p-4 rounded-xl shadow-inner mb-6 hidden border border-[var(--lavender-100)]">
+                        <div id="selected-service-badge" class="hidden mb-3 inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium" style="background: var(--lavender-100); color: var(--orchid-600);"></div>
+                        <h3 id="selected-date-title" class="text-lg font-semibold font-display mb-3" style="color: var(--plum-950);">Available Time Ranges</h3>
+
+                        <form id="time-range-form" class="space-y-4">
+                            <div>
+                                <label for="client-name" class="block text-sm font-medium text-gray-700">Your Name</label>
+                                <input type="text" id="client-name" required placeholder="e.g. Jane Doe" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[var(--violet-600)] focus:ring-[var(--violet-600)] p-2">
+                            </div>
+                            <div>
+                                <label for="start-time" class="block text-sm font-medium text-gray-700">Start Time</label>
+                                <select id="start-time" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[var(--violet-600)] focus:ring-[var(--violet-600)] p-2">
+                                    <option value="">Select a start time</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="end-time" class="block text-sm font-medium text-gray-700">End Time</label>
+                                <select id="end-time" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[var(--violet-600)] focus:ring-[var(--violet-600)] p-2">
+                                    <option value="">Select an end time</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="w-full text-white py-2 px-4 rounded-xl font-semibold transition duration-300 shadow-md" style="background: var(--violet-600);" onmouseover="this.style.background='var(--violet-700)'" onmouseout="this.style.background='var(--violet-600)'">
+                                Continue to Payment
+                            </button>
+                        </form>
+                        <p id="no-timeslots" class="text-gray-400 text-center mt-4 hidden">No available timeslots for this day.</p>
+                    </div>
+
+                    <div id="confirmation-container" class="p-6 rounded-xl shadow-inner hidden" style="background: var(--lavender-100);">
+                        <h3 class="text-xl font-semibold font-display mb-3 text-center" style="color: var(--plum-950);">Final Step: Secure Your Slot</h3>
+
+                        <div class="bg-white p-4 rounded-lg border mb-6" style="border-color: var(--violet-400);">
+                            <p class="text-sm font-bold text-gray-700 mb-2">To secure your booking, please pay a commitment fee of <span style="color: var(--orchid-600);">Ksh 300</span>:</p>
+                            <div class="text-sm text-gray-600 space-y-1 mb-4 p-3 rounded" style="background: var(--lavender-50);">
+                                <p>1. Go to M-PESA</p>
+                                <p>2. Select <b>Send Money</b></p>
+                                <p>3. Phone: <b>0743407631</b> (Diana)</p>
+                                <p>4. Amount: <b>300</b></p>
+                            </div>
+
+                            <label for="mpesa-code" class="block text-sm font-medium text-gray-700">M-Pesa Transaction Code</label>
+                            <input type="text" id="mpesa-code" required placeholder="e.g. SAK27..." class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[var(--violet-600)] focus:ring-[var(--violet-600)] p-2 uppercase">
+                            <p class="text-xs text-gray-500 mt-1 italic">*Required to verify your booking.</p>
+                        </div>
+
+                        <button id="whatsapp-confirm-btn" class="w-full inline-flex items-center justify-center text-white font-bold py-3 px-6 rounded-xl transition duration-300 shadow-lg disabled:opacity-50" style="background: #22C55E;" disabled>
+                            <span id="whatsapp-loader" class="hidden loader"></span>
+                            <svg id="whatsapp-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12.04 2.22c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.5 3.42 1.46 4.86l-1.5 5.48 5.6-1.47c1.4.78 2.94 1.2 4.5 1.2 5.46 0 9.91-4.45 9.91-9.91s-4.45-9.91-9.91-9.91zm0 18.04c-1.5 0-2.93-.41-4.17-1.16l-.29-.17-3.05.8-1.57-2.61.2-.26c-1.01-1.42-1.59-3.08-1.59-4.87 0-4.5 3.65-8.16 8.16-8.16s8.16 3.65 8.16 8.16c0 4.5-3.65 8.16-8.16 8.16zm5.12-6.5c-.28-.14-.58-.2-.89-.24-.31-.04-.63-.07-.94-.07-.94 0-1.87.27-2.6.84-.73.57-1.19 1.4-1.19 2.37v.06c0 .28-.2.58-.5.58-.1 0-.25-.04-.37-.09-.13-.05-.28-.12-.4-.19-.12-.07-.25-.16-.36-.26-.1-.1-.2-.22-.3-.35-.1-.13-.19-.28-.27-.44-.09-.17-.16-.35-.22-.54-.06-.2-.09-.4-.09-.6.04-.36.19-.69.41-1.01.21-.32.49-.57.81-.8.29-.21.5-.47.66-.78.16-.31.25-.66.25-1.03 0-.46-.14-.88-.41-1.29-.27-.41-.62-.76-1.03-1.07-.42-.31-.88-.55-1.37-.73-.49-.18-1.01-.27-1.53-.27-.51 0-.97.12-1.36.35-.39.23-.71.53-.96.9-.25.37-.41.8-.49 1.29-.08.49-.06 1.01.06 1.53.12.52.32.99.6 1.41.28.42.64.79 1.05 1.13.4.34.86.64 1.35.88.49.24 1.02.43 1.57.56.55.13 1.12.19 1.7.19 1.54 0 3.02-.68 4.09-1.92.22-.26.33-.55.33-.86 0-.27-.1-.53-.29-.76z"></path>
+                            </svg>
+                            <span id="whatsapp-text">Send Confirmation Message</span>
+                        </button>
+                        <p id="booking-error" class="mt-4 text-red-600 hidden">Booking failed. Please try again.</p>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <script>
-        const menu = [
-            { id: 1, name: "Flavoured Chips", price: 100 },
-            { id: 2, name: "Bhajia", price: 150 },
-            { id: 3, name: "Chips Masala", price: 200 },
-            { id: 4, name: "Smocha", price: 60 },
-            { id: 5, name: "Hotdog", price: 100 },
-            { id: 6, name: "Soda (500ml)", price: 50 },
-            { id: 7, name: "Smokie", price: 40 },
-            { id: 8, name: "Sausage", price: 50 },
-            { id: 9, name: "1/4 Chicken", price: 200 },
-            { id: 10, name: "Icepop", price: 15 }
-        ];
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        let cart = {};
+        const firebaseConfig = {
+            apiKey: "AIzaSyDdOltW9_5YxAI4JObxHYVvkH8Ubh9tXnM",
+            authDomain: "hair-by-diana.firebaseapp.com",
+            projectId: "hair-by-diana",
+            storageBucket: "hair-by-diana.firebasestorage.app",
+            messagingSenderId: "254702590742",
+            appId: "1:254702590742:web:8b1007b3792bbb4d908e37",
+            measurementId: "G-3643RVMJK1"
+        };
 
-        function renderMenu() {
-            const grid = document.getElementById('menu-grid');
-            grid.innerHTML = menu.map(item => `
-                <button onclick="addToCart(${item.id})" class="p-3 bg-gray-50 hover:bg-yellow-50 border-2 border-gray-100 hover:border-yellow-400 rounded-lg text-left transition-all h-24 flex flex-col justify-between group">
-                    <span class="font-bold text-gray-800 text-sm leading-tight group-hover:fiti-text-red">${item.name}</span>
-                    <span class="font-black text-gray-900">${item.price}/=</span>
-                </button>
-            `).join('');
-        }
+        const DIANA_WHATSAPP_NUMBER = '254743407631';
 
-        function addToCart(id) {
-            const item = menu.find(i => i.id === id);
-            if (cart[id]) {
-                cart[id].qty++;
-            } else {
-                cart[id] = { ...item, qty: 1 };
+        let db, auth, appointmentsCol, userId;
+        let currentMonth = new Date();
+        let selectedDate = null;
+        let selectedService = null;
+        let bookedSlots = [];
+        let currentBookingData = null;
+
+        const calendarGrid = document.getElementById('calendar-grid');
+        const currentMonthDisplay = document.getElementById('current-month');
+        const prevMonthBtn = document.getElementById('prev-month');
+        const nextMonthBtn = document.getElementById('next-month');
+        const timeslotsContainer = document.getElementById('timeslots-container');
+        const timeRangeForm = document.getElementById('time-range-form');
+        const startTimeSelect = document.getElementById('start-time');
+        const endTimeSelect = document.getElementById('end-time');
+        const selectedDateTitle = document.getElementById('selected-date-title');
+        const noTimeslotsMsg = document.getElementById('no-timeslots');
+        const confirmationContainer = document.getElementById('confirmation-container');
+        const whatsappConfirmBtn = document.getElementById('whatsapp-confirm-btn');
+        const mpesaCodeInput = document.getElementById('mpesa-code');
+        const whatsappLoader = document.getElementById('whatsapp-loader');
+        const whatsappText = document.getElementById('whatsapp-text');
+        const loadingMessage = document.getElementById('loading-message');
+        const mainContent = document.getElementById('main-content');
+        const clientNameInput = document.getElementById('client-name');
+        const bookingErrorMsg = document.getElementById('booking-error');
+        const serviceSelector = document.getElementById('service-selector');
+        const calendarColumn = document.getElementById('calendar-column');
+        const serviceRequiredMsg = document.getElementById('service-required-msg');
+        const selectedServiceBadge = document.getElementById('selected-service-badge');
+
+        const initializeFirebase = async () => {
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                await signInAnonymously(auth);
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        appointmentsCol = collection(db, `/artifacts/hair-by-diana/public/data/appointments`);
+
+                        renderCalendar();
+                        loadBookedSlots();
+                        loadingMessage.classList.add('hidden');
+                        mainContent.classList.remove('hidden');
+
+                        whatsappConfirmBtn.addEventListener('click', handleWhatsAppConfirmation);
+
+                        mpesaCodeInput.addEventListener('input', () => {
+                            whatsappConfirmBtn.disabled = mpesaCodeInput.value.trim().length < 5;
+                        });
+                    }
+                });
+            } catch (error) {
+                console.error("Error initializing Firebase:", error);
             }
-            updateUI();
-        }
+        };
 
-        function updateUI() {
-            const list = document.getElementById('cart-items');
-            const keys = Object.keys(cart);
-            let total = 0;
+        // SERVICE SELECTION
+        serviceSelector.querySelectorAll('.service-card').forEach(card => {
+            card.addEventListener('click', () => {
+                serviceSelector.querySelectorAll('.service-card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                selectedService = card.dataset.service;
+                calendarColumn.classList.remove('locked');
+                serviceRequiredMsg.classList.add('hidden');
+                resetView(true);
+            });
+        });
 
-            if (keys.length === 0) {
-                list.innerHTML = '<p class="text-gray-400 text-center py-10 italic">No items selected</p>';
-                document.getElementById('total').innerText = "0/=";
+        const renderCalendar = () => {
+            const firstDayOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+            const daysInMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0).getDate();
+            const startDay = firstDayOfMonth.getDay();
+
+            currentMonthDisplay.textContent = currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' });
+            calendarGrid.innerHTML = '';
+
+            for (let i = 0; i < startDay; i++) {
+                calendarGrid.appendChild(document.createElement('div'));
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayElement = document.createElement('div');
+                dayElement.classList.add('p-2', 'rounded-md', 'text-center', 'cursor-pointer', 'transition', 'calendar-day-cell');
+                const fullDate = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
+                dayElement.textContent = day;
+                dayElement.dataset.date = fullDate.toISOString();
+
+                if (fullDate.getDay() === 0 || fullDate < new Date().setHours(0,0,0,0)) {
+                    dayElement.classList.add('disabled');
+                } else {
+                    dayElement.addEventListener('click', () => {
+                        if (!selectedService) {
+                            serviceRequiredMsg.classList.remove('hidden');
+                            return;
+                        }
+                        selectedDate = fullDate;
+                        document.querySelectorAll('.calendar-day-cell').forEach(el => el.classList.remove('ring-2', 'ring-offset-2'));
+                        dayElement.style.setProperty('--tw-ring-color', 'var(--orchid-500)');
+                        dayElement.classList.add('ring-2', 'ring-offset-2');
+                        resetView(false);
+                        renderTimeSelects();
+                    });
+                }
+                calendarGrid.appendChild(dayElement);
+            }
+        };
+
+        const loadBookedSlots = () => {
+            if (!appointmentsCol) return;
+            const startOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+            const endOfMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0, 23, 59, 59);
+
+            const q = query(appointmentsCol, where('startDateTime', '>=', startOfMonth.toISOString()), where('startDateTime', '<=', endOfMonth.toISOString()));
+
+            onSnapshot(q, (snapshot) => {
+                bookedSlots = snapshot.docs.map(doc => ({
+                    start: new Date(doc.data().startDateTime),
+                    end: new Date(doc.data().endDateTime)
+                }));
+
+                document.querySelectorAll('.calendar-day-cell').forEach(cell => {
+                    cell.classList.remove('booked-day');
+                    const cellDate = new Date(cell.dataset.date).toDateString();
+                    if (bookedSlots.some(slot => slot.start.toDateString() === cellDate)) {
+                        cell.classList.add('booked-day');
+                    }
+                });
+                renderTimeSelects();
+            });
+        };
+
+        const renderTimeSelects = () => {
+            if (!selectedDate || selectedDate.getDay() === 0) {
+                timeslotsContainer.classList.add('hidden');
                 return;
             }
+            timeslotsContainer.classList.remove('hidden');
 
-            list.innerHTML = keys.map(id => {
-                const item = cart[id];
-                total += item.price * item.qty;
-                return `
-                    <div class="flex justify-between py-3 items-center">
-                        <div class="flex-1">
-                            <p class="font-bold text-gray-800 text-sm">${item.name}</p>
-                            <p class="text-xs text-gray-500">${item.qty} x ${item.price}/=</p>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            <span class="font-black text-gray-800">${item.price * item.qty}/=</span>
-                            <button onclick="removeItem(${id})" class="text-red-500 font-bold px-2">×</button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
+            if (selectedService) {
+                selectedServiceBadge.textContent = `Service: ${selectedService}`;
+                selectedServiceBadge.classList.remove('hidden');
+            }
 
-            document.getElementById('total').innerText = total + "/=";
-        }
+            selectedDateTitle.textContent = `Available Time Ranges for ${selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`;
+            startTimeSelect.innerHTML = '<option value="">Select a start time</option>';
+            const slots = generateTimeSlots('09:00', '17:00', 30);
+            let hasAvailableSlots = false;
 
-        function removeItem(id) {
-            delete cart[id];
-            updateUI();
-        }
+            slots.forEach(time => {
+                const [h, m] = time.split(':');
+                const slotDT = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), h, m);
+                const isBooked = bookedSlots.some(range => slotDT >= range.start && slotDT < range.end);
+                const opt = document.createElement('option');
+                opt.value = time; opt.textContent = time + (isBooked ? ' (Fully Booked)' : '');
+                if (isBooked) opt.disabled = true; else hasAvailableSlots = true;
+                startTimeSelect.appendChild(opt);
+            });
 
-        function completeSale() {
-            if (Object.keys(cart).length === 0) return;
-            alert("Order Recorded! Ready for the kitchen.");
-            cart = {};
-            updateUI();
-        }
+            if (!hasAvailableSlots) {
+                noTimeslotsMsg.classList.remove('hidden');
+                timeRangeForm.classList.add('hidden');
+            } else {
+                noTimeslotsMsg.classList.add('hidden');
+                timeRangeForm.classList.remove('hidden');
+            }
+        };
 
-        setInterval(() => {
-            document.getElementById('live-clock').innerText = new Date().toLocaleTimeString();
-        }, 1000);
+        startTimeSelect.addEventListener('change', () => {
+            endTimeSelect.innerHTML = '<option value="">Select an end time</option>';
+            if (!startTimeSelect.value) return;
+            const slots = generateTimeSlots('09:00', '17:00', 30);
+            const startIndex = slots.indexOf(startTimeSelect.value);
+            for (let i = startIndex + 1; i < slots.length; i++) {
+                const [eh, em] = slots[i].split(':');
+                const checkDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), eh, em);
+                const [sh, sm] = startTimeSelect.value.split(':').map(Number);
+                let cur = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), sh, sm);
+                let overlap = false;
+                while (cur < checkDate) {
+                    if (bookedSlots.some(r => cur >= r.start && cur < r.end)) { overlap = true; break; }
+                    cur.setMinutes(cur.getMinutes() + 30);
+                }
+                if (overlap) break;
+                const opt = document.createElement('option');
+                opt.value = slots[i]; opt.textContent = slots[i];
+                endTimeSelect.appendChild(opt);
+            }
+        });
 
-        renderMenu();
+        const generateTimeSlots = (start, end, interval) => {
+            const res = [];
+            let cur = new Date(); cur.setHours(...start.split(':'), 0, 0);
+            let stop = new Date(); stop.setHours(...end.split(':'), 0, 0);
+            while (cur < stop) {
+                res.push(cur.getHours().toString().padStart(2, '0') + ':' + cur.getMinutes().toString().padStart(2, '0'));
+                cur.setMinutes(cur.getMinutes() + interval);
+            }
+            return res;
+        };
+
+        timeRangeForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const [sh, sm] = startTimeSelect.value.split(':').map(Number);
+            const [eh, em] = endTimeSelect.value.split(':').map(Number);
+            currentBookingData = {
+                name: clientNameInput.value.trim(),
+                service: selectedService,
+                startDateTime: new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), sh, sm).toISOString(),
+                endDateTime: new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), eh, em).toISOString(),
+                createdAt: new Date().toISOString()
+            };
+            timeslotsContainer.classList.add('hidden');
+            confirmationContainer.classList.remove('hidden');
+        });
+
+        const handleWhatsAppConfirmation = async (e) => {
+            e.preventDefault();
+            const mpesaCode = mpesaCodeInput.value.trim().toUpperCase();
+            if (!mpesaCode) return;
+
+            whatsappConfirmBtn.disabled = true;
+            whatsappText.textContent = 'Securing Slot...';
+            whatsappLoader.classList.remove('hidden');
+
+            try {
+                const finalBooking = { ...currentBookingData, mpesaCode: mpesaCode, deposit: 300 };
+                await addDoc(appointmentsCol, finalBooking);
+
+                const dateStr = new Date(finalBooking.startDateTime).toLocaleDateString();
+                const timeStr = new Date(finalBooking.startDateTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                const msg = `Hello Diana, I've booked a ${finalBooking.service} appointment for ${dateStr} at ${timeStr}. Name: ${finalBooking.name}. M-Pesa Code: ${mpesaCode}`;
+
+                window.location.href = `https://wa.me/${DIANA_WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+            } catch (error) {
+                console.error(error);
+                whatsappConfirmBtn.disabled = false;
+                whatsappText.textContent = 'Try Again';
+                whatsappLoader.classList.add('hidden');
+                bookingErrorMsg.classList.remove('hidden');
+            }
+        };
+
+        const resetView = (resetDate = false) => {
+            if (resetDate) selectedDate = null;
+            currentBookingData = null;
+            mpesaCodeInput.value = '';
+            timeRangeForm.reset();
+            timeslotsContainer.classList.add('hidden');
+            confirmationContainer.classList.add('hidden');
+            selectedServiceBadge.classList.add('hidden');
+        };
+
+        prevMonthBtn.addEventListener('click', () => { currentMonth.setMonth(currentMonth.getMonth() - 1); renderCalendar(); loadBookedSlots(); resetView(true); });
+        nextMonthBtn.addEventListener('click', () => { currentMonth.setMonth(currentMonth.getMonth() + 1); renderCalendar(); loadBookedSlots(); resetView(true); });
+        window.onload = initializeFirebase;
     </script>
 </body>
 </html>
